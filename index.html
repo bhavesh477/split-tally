@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tally — split the bill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FAF6EC;
+    --paper-dim:#F1EBDA;
+    --ink:#211D17;
+    --ink-soft:#726C5D;
+    --line:#D9D0B8;
+    --stamp:#AE3A26;
+    --green:#2E5C45;
+    --chip:#EFE6CB;
+    --danger:#AE3A26;
+    --radius:2px;
+    --shadow: 0 1px 0 rgba(33,29,23,0.06), 0 12px 30px -18px rgba(33,29,23,0.35);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(33,29,23,0.025) 40px),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 16px 80px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+
+  /* Header */
+  .brand{display:flex;align-items:baseline;gap:10px;justify-content:center;margin-bottom:4px;}
+  .brand .mark{
+    font-family:'Courier Prime',monospace;
+    font-weight:700;
+    font-size:34px;
+    letter-spacing:2px;
+    position:relative;
+  }
+  .brand .mark::after{
+    content:"";
+    position:absolute; left:0; right:0; bottom:2px;
+    height:8px;
+    background:var(--stamp);
+    opacity:0.18;
+    z-index:-1;
+  }
+  .tagline{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:13px;
+    letter-spacing:0.04em;
+    margin-bottom:14px;
+    font-family:'Courier Prime',monospace;
+  }
+  .topbar{
+    display:flex;justify-content:center;gap:10px;margin-bottom:22px;flex-wrap:wrap;
+  }
+  .topbar .btn{padding:8px 14px;font-size:12px;}
+  .current-bill{
+    text-align:center;font-size:11.5px;color:var(--ink-soft);margin:-8px 0 18px;
+    font-family:'Courier Prime',monospace;
+  }
+
+  /* Step tabs */
+  .steps{
+    display:flex;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    margin-bottom:22px;
+    background:var(--paper-dim);
+  }
+  .step{
+    flex:1;
+    text-align:center;
+    padding:11px 4px;
+    font-size:11px;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    font-weight:600;
+    color:var(--ink-soft);
+    cursor:pointer;
+    border-right:1px dashed var(--line);
+    transition:background .15s, color .15s;
+    user-select:none;
+  }
+  .step:last-child{border-right:none;}
+  .step .n{display:block;font-family:'Courier Prime',monospace;font-size:15px;margin-bottom:2px;}
+  .step.active{background:var(--ink);color:var(--paper);}
+  .step.done{color:var(--green);}
+
+  /* Card */
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:26px;
+    margin-bottom:16px;
+  }
+  .card h2{
+    font-family:'Courier Prime',monospace;
+    font-size:16px;
+    letter-spacing:0.03em;
+    margin:0 0 4px;
+    text-transform:uppercase;
+  }
+  .card .sub{color:var(--ink-soft);font-size:13px;margin:0 0 20px;line-height:1.5;}
+
+  /* Upload zone */
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:var(--radius);
+    padding:36px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+    position:relative;
+  }
+  .dropzone:hover{border-color:var(--ink-soft);background:var(--paper-dim);}
+  .dropzone.drag{border-color:var(--stamp);background:var(--paper-dim);}
+  .dropzone .slot-icon{
+    width:46px;height:30px;margin:0 auto 14px;
+    border:2px solid var(--ink);border-radius:3px;
+    position:relative;
+  }
+  .dropzone .slot-icon::before{
+    content:"";position:absolute;top:-2px;left:50%;
+    transform:translateX(-50%);
+    width:24px;height:4px;background:var(--paper);
+    border-bottom:2px solid var(--ink);
+  }
+  .dropzone p{margin:0;font-size:14px;color:var(--ink-soft);}
+  .dropzone .hint{font-size:12px;margin-top:6px;color:var(--ink-soft);opacity:0.75;}
+  #fileInput{display:none;}
+  .preview-wrap{display:flex;gap:14px;align-items:flex-start;}
+  .preview-wrap img{width:110px;border-radius:2px;border:1px solid var(--line);}
+  .scan-status{flex:1;font-size:13px;color:var(--ink-soft);line-height:1.6;}
+  .scan-status .ok{color:var(--green);font-weight:600;}
+  .scan-status .err{color:var(--danger);font-weight:600;}
+
+  .divider-or{
+    display:flex;align-items:center;gap:10px;margin:20px 0;
+    color:var(--ink-soft);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;
+  }
+  .divider-or::before,.divider-or::after{content:"";flex:1;border-top:1px dashed var(--line);}
+
+  /* Buttons */
+  .btn{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:13px;
+    padding:11px 18px;
+    border-radius:var(--radius);
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    letter-spacing:0.02em;
+    transition:transform .1s, opacity .15s;
+  }
+  .btn:hover{opacity:0.85;}
+  .btn:active{transform:scale(0.98);}
+  .btn.ghost{background:transparent;color:var(--ink);}
+  .btn.subtle{background:var(--paper-dim);color:var(--ink);border-color:var(--line);}
+  .btn.danger{background:transparent;border-color:var(--danger);color:var(--danger);}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
+  .mini-btn{
+    font-size:11px;padding:4px 10px;border-radius:12px;
+    border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);
+    cursor:pointer;font-weight:600;
+  }
+  .mini-btn:hover{border-color:var(--ink-soft);color:var(--ink);}
+
+  /* Items list */
+  .item-row{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 0;border-bottom:1px dashed var(--line);
+  }
+  .item-row:last-child{border-bottom:none;}
+  .item-row input[type=text]{
+    flex:1;border:none;background:transparent;font-size:14px;color:var(--ink);
+    font-family:'Inter',sans-serif;padding:4px 2px;border-bottom:1px solid transparent;
+  }
+  .item-row input[type=text]:focus{outline:none;border-bottom:1px solid var(--ink-soft);}
+  .item-row .price-field{display:flex;align-items:center;font-family:'Courier Prime',monospace;}
+  .item-row .price-field span{color:var(--ink-soft);margin-right:2px;}
+  .item-row input[type=number]{
+    width:72px;border:none;background:transparent;font-family:'Courier Prime',monospace;
+    font-size:14px;text-align:right;padding:4px 2px;border-bottom:1px solid transparent;
+  }
+  .item-row input[type=number]:focus{outline:none;border-bottom:1px solid var(--ink-soft);}
+  .icon-btn{
+    background:none;border:none;color:var(--ink-soft);cursor:pointer;font-size:16px;
+    width:26px;height:26px;line-height:1;
+  }
+  .icon-btn:hover{color:var(--danger);}
+  .tax-toggle{
+    display:flex;align-items:center;gap:4px;font-size:11px;color:var(--ink-soft);
+    text-transform:uppercase;letter-spacing:0.04em;white-space:nowrap;cursor:pointer;user-select:none;
+  }
+  .tax-toggle input{cursor:pointer;}
+  .add-line{
+    display:flex;gap:10px;margin-top:14px;
+  }
+  .add-line input{
+    flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:var(--radius);
+    font-family:'Inter',sans-serif;font-size:13px;background:var(--paper-dim);
+  }
+  .add-line input.amt{max-width:100px;font-family:'Courier Prime',monospace;}
+
+  .totals-row{display:flex;justify-content:space-between;gap:10px;margin-top:16px;font-size:13px;}
+  .totals-row .field{flex:1;}
+  .totals-row label{display:block;color:var(--ink-soft);font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px;}
+  .totals-row input{
+    width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:var(--radius);
+    font-family:'Courier Prime',monospace;font-size:13px;background:var(--paper-dim);
+  }
+
+  /* People */
+  .people-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .chip{
+    background:var(--chip);padding:7px 12px;border-radius:20px;font-size:13px;
+    display:flex;align-items:center;gap:8px;font-weight:600;
+  }
+  .chip button{background:none;border:none;color:var(--ink-soft);cursor:pointer;font-size:13px;padding:0;}
+  .chip button:hover{color:var(--danger);}
+
+  /* Assign step */
+  .assign-item{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;background:var(--paper-dim);}
+  .assign-item .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .assign-item .head .nm{font-weight:600;font-size:14px;}
+  .assign-item .head .pr{font-family:'Courier Prime',monospace;font-size:14px;color:var(--ink-soft);}
+  .quick-row{display:flex;gap:6px;margin-bottom:10px;}
+  .assign-people{display:flex;flex-wrap:wrap;gap:8px;}
+  .p-toggle{
+    display:flex;align-items:center;gap:6px;
+    border:1px solid var(--line);border-radius:20px;padding:6px 6px 6px 12px;
+    background:var(--paper);cursor:pointer;font-size:13px;font-weight:500;
+    transition:background .15s,border-color .15s;
+  }
+  .p-toggle.on{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .p-toggle .w-input{
+    width:34px;text-align:center;border:none;border-radius:12px;font-size:12px;
+    font-family:'Courier Prime',monospace;padding:3px 0;background:rgba(255,255,255,0.15);color:inherit;
+  }
+  .p-toggle:not(.on) .w-input{display:none;}
+  .assign-warn{font-size:12px;color:var(--stamp);margin-top:8px;}
+  .unassigned-badge{
+    display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;
+    color:var(--stamp);border:1px solid var(--stamp);border-radius:10px;padding:2px 8px;margin-left:8px;
+  }
+
+  /* Summary / receipt */
+  .receipt-outer{background:transparent;}
+  .receipt{
+    background:var(--paper);
+    padding:30px 26px 24px;
+    position:relative;
+    font-family:'Courier Prime',monospace;
+    box-shadow: var(--shadow);
+    clip-path: polygon(
+      0% 8px, 3% 0%, 6% 8px, 9% 0%, 12% 8px, 15% 0%, 18% 8px, 21% 0%, 24% 8px, 27% 0%, 30% 8px, 33% 0%, 36% 8px, 39% 0%, 42% 8px, 45% 0%, 48% 8px, 51% 0%, 54% 8px, 57% 0%, 60% 8px, 63% 0%, 66% 8px, 69% 0%, 72% 8px, 75% 0%, 78% 8px, 81% 0%, 84% 8px, 87% 0%, 90% 8px, 93% 0%, 96% 8px, 100% 0%,
+      100% calc(100% - 8px), 97% 100%, 94% calc(100% - 8px), 91% 100%, 88% calc(100% - 8px), 85% 100%, 82% calc(100% - 8px), 79% 100%, 76% calc(100% - 8px), 73% 100%, 70% calc(100% - 8px), 67% 100%, 64% calc(100% - 8px), 61% 100%, 58% calc(100% - 8px), 55% 100%, 52% calc(100% - 8px), 49% 100%, 46% calc(100% - 8px), 43% 100%, 40% calc(100% - 8px), 37% 100%, 34% calc(100% - 8px), 31% 100%, 28% calc(100% - 8px), 25% 100%, 22% calc(100% - 8px), 19% 100%, 16% calc(100% - 8px), 13% 100%, 10% calc(100% - 8px), 7% 100%, 4% calc(100% - 8px), 0% 100%
+    );
+  }
+  .receipt h3{text-align:center;font-size:16px;letter-spacing:0.06em;margin:0 0 2px;text-transform:uppercase;}
+  .receipt .rsub{text-align:center;font-size:11px;color:var(--ink-soft);margin-bottom:16px;}
+  .r-divider{border-top:1px dashed var(--ink-soft);margin:12px 0;}
+  .person-block{margin-bottom:14px;}
+  .person-block .pname{font-weight:700;font-size:14px;display:flex;justify-content:space-between;}
+  .person-block .pname .stamp-total{color:var(--green);}
+  .line-item{display:flex;font-size:12.5px;color:var(--ink-soft);justify-content:space-between;padding:2px 0;}
+  .line-item .leader{flex:1;overflow:hidden;white-space:nowrap;text-overflow:clip;}
+  .grand-total{display:flex;justify-content:space-between;font-size:17px;font-weight:700;margin-top:16px;}
+  .barcode{
+    height:34px;margin-top:20px;
+    background: repeating-linear-gradient(90deg, var(--ink) 0px, var(--ink) 2px, transparent 2px, transparent 4px, var(--ink) 4px, var(--ink) 5px, transparent 5px, transparent 9px);
+    opacity:0.85;
+  }
+  .thanks{text-align:center;font-size:11px;color:var(--ink-soft);margin-top:10px;letter-spacing:0.05em;}
+
+  .export-row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:20px;
+    font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50;
+    max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;}
+
+  .empty{color:var(--ink-soft);font-size:13px;text-align:center;padding:20px 0;}
+
+  /* Library (saved bills) */
+  .bill-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 0;border-bottom:1px dashed var(--line);
+  }
+  .bill-row:last-child{border-bottom:none;}
+  .bill-row .bname{font-weight:600;font-size:14px;}
+  .bill-row .bdate{font-size:11px;color:var(--ink-soft);font-family:'Courier Prime',monospace;}
+  .bill-row .bactions{display:flex;gap:8px;}
+
+  @media (max-width:480px){
+    .card{padding:18px;}
+    .brand .mark{font-size:28px;}
+    .step{font-size:9.5px;padding:9px 2px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="mark">TALLY</span></div>
+  <div class="tagline">// scan a bill, split it however it actually happened</div>
+  <div class="topbar">
+    <button class="btn subtle" id="saveBillBtn" type="button">Save bill</button>
+    <button class="btn ghost" id="myBillsBtn" type="button">My saved bills</button>
+    <button class="btn ghost" id="newBillBtn" type="button">Start new bill</button>
+    <button class="btn ghost" id="apiKeyBtn" type="button">API key</button>
+  </div>
+  <div class="current-bill" id="currentBillLabel"></div>
+
+  <div class="steps" id="steps"></div>
+
+  <div id="stepContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- State ----------
+const state = {
+  step: 0,
+  showLibrary: false,
+  currentBillName: null,
+  image: null, // {dataUrl, mediaType, base64}
+  scanStatus: null, // {type:'loading'|'ok'|'err', msg}
+  items: [], // {id, name, price, weights:{personId: weight}}
+  people: [], // {id, name}
+  tax: 0,
+  tip: 0,
+  taxTipMode: 'amount' // 'amount' | 'percent'
+};
+let idSeq = 1;
+const newId = () => 'id' + (idSeq++);
+let cachedApiKey = null;
+
+const STEPS = ['Scan','Items','People','Assign','Split'];
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+function fmt(n){
+  n = isFinite(n) ? n : 0;
+  return n.toFixed(2);
+}
+
+function allPeopleWeights(){
+  const w = {};
+  state.people.forEach(p => w[p.id] = 1);
+  return w;
+}
+
+// ---------- Persistence ----------
+async function storageSet(key, value){
+  if(typeof window.storage !== 'undefined'){
+    await window.storage.set(key, value, false);
+  } else {
+    localStorage.setItem(key, value);
+  }
+}
+async function storageGet(key){
+  try{
+    if(typeof window.storage !== 'undefined'){
+      const res = await window.storage.get(key, false);
+      return res ? res.value : null;
+    } else {
+      return localStorage.getItem(key);
+    }
+  }catch(e){ return null; }
+}
+async function storageDelete(key){
+  try{
+    if(typeof window.storage !== 'undefined'){ await window.storage.delete(key, false); }
+    else { localStorage.removeItem(key); }
+  }catch(e){ /* ignore */ }
+}
+async function storageListBillKeys(){
+  try{
+    if(typeof window.storage !== 'undefined'){
+      const res = await window.storage.list('bill:', false);
+      return (res && res.keys) ? res.keys : [];
+    } else {
+      return Object.keys(localStorage).filter(k=>k.startsWith('bill:'));
+    }
+  }catch(e){ return []; }
+}
+
+async function saveBill(name){
+  const payload = JSON.stringify({
+    items: state.items, people: state.people, tax: state.tax, tip: state.tip,
+    taxTipMode: state.taxTipMode, savedAt: new Date().toISOString()
+  });
+  try{
+    await storageSet('bill:' + name, payload);
+    state.currentBillName = name;
+    return true;
+  }catch(e){ return false; }
+}
+
+async function loadBill(name){
+  try{
+    const raw = await storageGet('bill:' + name);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    state.items = data.items || [];
+    state.people = data.people || [];
+    state.tax = data.tax || 0;
+    state.tip = data.tip || 0;
+    state.taxTipMode = data.taxTipMode || 'amount';
+    state.currentBillName = name;
+    state.image = null;
+    state.scanStatus = null;
+    return true;
+  }catch(e){ return false; }
+}
+
+async function deleteBill(name){
+  await storageDelete('bill:' + name);
+}
+
+async function listBills(){
+  const keys = await storageListBillKeys();
+  const names = keys.map(k => k.replace(/^bill:/,''));
+  const withDates = [];
+  for(const name of names){
+    try{
+      const raw = await storageGet('bill:' + name);
+      const data = raw ? JSON.parse(raw) : {};
+      withDates.push({ name, savedAt: data.savedAt || null });
+    }catch(e){ withDates.push({ name, savedAt: null }); }
+  }
+  withDates.sort((a,b)=> (b.savedAt||'').localeCompare(a.savedAt||''));
+  return withDates;
+}
+
+// ---------- Render: step tabs ----------
+function renderSteps(){
+  const el = document.getElementById('steps');
+  el.innerHTML = STEPS.map((s,i)=>{
+    const cls = ['step'];
+    if(i===state.step && !state.showLibrary) cls.push('active');
+    else if(i<state.step) cls.push('done');
+    return `<div class="${cls.join(' ')}" data-step="${i}"><span class="n">${String(i+1).padStart(2,'0')}</span>${s}</div>`;
+  }).join('');
+  el.querySelectorAll('.step').forEach(node=>{
+    node.addEventListener('click', ()=>{ state.showLibrary=false; state.step = parseInt(node.dataset.step); render(); });
+  });
+  const label = document.getElementById('currentBillLabel');
+  label.textContent = state.currentBillName ? `Editing: ${state.currentBillName}` : '';
+}
+
+// ---------- Render: router ----------
+function render(){
+  renderSteps();
+  const c = document.getElementById('stepContent');
+  if(state.showLibrary){
+    c.innerHTML = `<div class="card"><h2>My saved bills</h2><p class="sub">Loading…</p></div>`;
+    loadAndShowLibrary();
+    return;
+  }
+  if(state.step===0) c.innerHTML = renderScan();
+  else if(state.step===1) c.innerHTML = renderItems();
+  else if(state.step===2) c.innerHTML = renderPeople();
+  else if(state.step===3) c.innerHTML = renderAssign();
+  else c.innerHTML = renderSummary();
+  attachHandlers();
+}
+
+// ---------- Library ----------
+async function loadAndShowLibrary(){
+  const bills = await listBills();
+  const c = document.getElementById('stepContent');
+  const rows = bills.map(b => `
+    <div class="bill-row" data-name="${escapeAttr(b.name)}">
+      <div>
+        <div class="bname">${escapeAttr(b.name)}</div>
+        <div class="bdate">${b.savedAt ? new Date(b.savedAt).toLocaleString() : ''}</div>
+      </div>
+      <div class="bactions">
+        <button class="btn subtle open-bill" type="button">Open</button>
+        <button class="btn danger delete-bill" type="button">Delete</button>
+      </div>
+    </div>
+  `).join('') || `<div class="empty">No saved bills yet. Use "Save bill" once you've added something.</div>`;
+
+  c.innerHTML = `
+    <div class="card">
+      <h2>My saved bills</h2>
+      <p class="sub">Reopen a bill to keep editing it, right where you left off.</p>
+      ${rows}
+      <div class="btn-row">
+        <button class="btn ghost" id="closeLibraryBtn" type="button">← Back</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('closeLibraryBtn').addEventListener('click', ()=>{ state.showLibrary=false; render(); });
+  c.querySelectorAll('.open-bill').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const name = btn.closest('.bill-row').dataset.name;
+      const ok = await loadBill(name);
+      if(ok){ state.showLibrary=false; state.step=1; toast(`Opened "${name}"`); render(); }
+      else toast('Could not open that bill');
+    });
+  });
+  c.querySelectorAll('.delete-bill').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const name = btn.closest('.bill-row').dataset.name;
+      if(!confirm(`Delete "${name}"? This can't be undone.`)) return;
+      await deleteBill(name);
+      if(state.currentBillName === name) state.currentBillName = null;
+      toast(`Deleted "${name}"`);
+      loadAndShowLibrary();
+    });
+  });
+}
+
+// ---------- Step 0: Scan ----------
+function renderScan(){
+  let preview = '';
+  if(state.image){
+    let statusHtml = '';
+    if(state.scanStatus){
+      if(state.scanStatus.type==='loading') statusHtml = `<div>Reading the bill…</div>`;
+      else if(state.scanStatus.type==='ok') statusHtml = `<div class="ok">${state.scanStatus.msg}</div>`;
+      else statusHtml = `<div class="err">${state.scanStatus.msg}</div>`;
+    }
+    preview = `
+      <div class="preview-wrap" style="margin-top:18px;">
+        <img src="${state.image.dataUrl}" alt="Uploaded bill">
+        <div class="scan-status">
+          ${statusHtml}
+          <div style="margin-top:10px;"><button class="btn subtle" id="rescanBtn" type="button">Re-scan image</button></div>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="card">
+      <h2>Scan the bill</h2>
+      <p class="sub">Upload a photo of the receipt — Tally reads the line items, tax, and tip for you.</p>
+      <div class="dropzone" id="dropzone">
+        <div class="slot-icon"></div>
+        <p>Drop a photo here, or tap to choose one</p>
+        <div class="hint">JPG or PNG</div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*">
+      ${preview}
+      <div class="divider-or">or skip scanning</div>
+      <div class="btn-row">
+        <button class="btn ghost" id="skipScan" type="button">Add items by hand →</button>
+      </div>
+    </div>
+  `;
+}
+
+async function handleFile(file){
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const dataUrl = e.target.result;
+    const base64 = dataUrl.split(',')[1];
+    const mediaType = file.type || 'image/jpeg';
+    state.image = { dataUrl, base64, mediaType };
+    state.scanStatus = { type:'loading' };
+    render();
+    await scanBill();
+  };
+  reader.readAsDataURL(file);
+}
+
+function buildScanRequestBody(model){
+  return JSON.stringify({
+    model: model,
+    max_tokens: 1000,
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image", source: { type: "base64", media_type: state.image.mediaType, data: state.image.base64 } },
+        { type: "text", text: "This is a photo of a restaurant or store receipt. Extract every purchased line item with its name and price, plus tax and tip/service charge if shown (0 if absent). Some receipts mark which items are taxable with a trailing letter code right after the price, such as an \"H\" — if a line has such a marker, set taxable to true for it; if a line clearly has no such marker while others on the same receipt do, set taxable to false for it. If the receipt gives no such marker anywhere, default taxable to true for every item. Respond with ONLY raw JSON, no markdown fences, no commentary, in exactly this shape: {\"items\":[{\"name\":\"string\",\"price\":number,\"taxable\":boolean}],\"tax\":number,\"tip\":number}. Prices are numbers in the bill's currency, no symbols." }
+      ]
+    }]
+  });
+}
+
+async function callClaudeVision(){
+  async function attempt(useKey){
+    // The model string that resolves inside Claude.ai's own proxy is not a real
+    // public model id — a direct call with a personal API key needs an actual
+    // current model name instead.
+    const body = buildScanRequestBody(useKey ? "claude-sonnet-5" : "claude-sonnet-4-6");
+    const headers = { "Content-Type": "application/json" };
+    if(useKey){
+      headers["x-api-key"] = cachedApiKey;
+      headers["anthropic-version"] = "2023-06-01";
+      headers["anthropic-dangerous-direct-browser-access"] = "true";
+    }
+    const res = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers, body });
+    let data;
+    try{ data = await res.json(); }catch(e){ throw new Error('The server returned an unreadable response (HTTP '+res.status+').'); }
+    if(!res.ok || data.type === 'error') throw new Error((data && data.error && data.error.message) || ('HTTP '+res.status));
+    return data;
+  }
+
+  // First try the way that works automatically inside Claude.ai's own preview.
+  try{
+    return await attempt(false);
+  }catch(e1){
+    // Outside Claude.ai (e.g. a downloaded copy opened directly) that call has no auth,
+    // so fall back to a user-supplied API key if one has been set.
+    if(cachedApiKey){
+      return await attempt(true);
+    }
+    const err = new Error(e1.message);
+    err.needsKey = true;
+    throw err;
+  }
+}
+
+async function scanBill(){
+  try{
+    const data = await callClaudeVision();
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if(!textBlock) throw new Error('No response text');
+    let clean = textBlock.text.trim().replace(/^```json/i,'').replace(/^```/,'').replace(/```$/,'').trim();
+    const parsed = JSON.parse(clean);
+    if(!parsed.items || !Array.isArray(parsed.items) || parsed.items.length===0) throw new Error('No items found');
+
+    const defaultWeights = allPeopleWeights();
+    state.items = parsed.items.map(it => ({ id:newId(), name: it.name || 'Item', price: Number(it.price)||0, taxable: it.taxable !== false, weights:{...defaultWeights} }));
+    state.tax = Number(parsed.tax)||0;
+    state.tip = Number(parsed.tip)||0;
+    state.taxTipMode = 'amount';
+    state.scanStatus = { type:'ok', msg:`Found ${state.items.length} item${state.items.length===1?'':'s'}. Review them on the next step.` };
+    render();
+  }catch(err){
+    const detail = (err && err.message) ? err.message : 'unknown error';
+    if(err && err.needsKey){
+      state.scanStatus = { type:'err', msg:`Scanning works automatically inside Claude.ai, but this looks like a standalone copy of the file (${detail}). Add your Anthropic API key under "API key" above to enable scanning here — or add items by hand below.` };
+    } else {
+      state.scanStatus = { type:'err', msg:`Could not read that image automatically: ${detail}. You can still add items by hand below.` };
+    }
+    render();
+  }
+}
+
+// ---------- Step 1: Items ----------
+function renderItems(){
+  const rows = state.items.map(it => `
+    <div class="item-row" data-id="${it.id}">
+      <input type="text" class="item-name" value="${escapeAttr(it.name)}" placeholder="Item name">
+      <div class="price-field"><span>$</span><input type="number" step="0.01" class="item-price" value="${it.price}"></div>
+      <label class="tax-toggle" title="Tax applies to this item">
+        <input type="checkbox" class="item-taxable" ${it.taxable !== false ? 'checked' : ''}> tax
+      </label>
+      <button class="icon-btn remove-item" title="Remove">✕</button>
+    </div>
+  `).join('') || `<div class="empty">No items yet — add your first one below.</div>`;
+
+  return `
+    <div class="card">
+      <h2>Line items</h2>
+      <p class="sub">Edit names and prices, or add anything the scan missed. Uncheck "tax" for items the receipt shows as non-taxable (e.g. no marker like an "H" next to the price) — tax will only be split across the items still checked.</p>
+      <div id="itemsList">${rows}</div>
+      <div class="add-line">
+        <input type="text" id="newItemName" placeholder="Add an item…">
+        <input type="number" step="0.01" id="newItemPrice" class="amt" placeholder="0.00">
+        <button class="btn subtle" id="addItemBtn" type="button">Add</button>
+      </div>
+      <div class="totals-row">
+        <div class="field">
+          <label>Tax</label>
+          <input type="number" step="0.01" id="taxInput" value="${state.tax}">
+        </div>
+        <div class="field">
+          <label>Tip / service</label>
+          <input type="number" step="0.01" id="tipInput" value="${state.tip}">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" data-goto="0" type="button">← Back</button>
+        <button class="btn" data-goto="2" type="button">Next: add people →</button>
+      </div>
+    </div>
+  `;
+}
+
+function escapeAttr(s){ return String(s).replace(/"/g,'&quot;'); }
+
+// ---------- Step 2: People ----------
+function renderPeople(){
+  const chips = state.people.map(p => `
+    <div class="chip" data-id="${p.id}">${escapeAttr(p.name)} <button class="remove-person" title="Remove">✕</button></div>
+  `).join('') || '';
+  return `
+    <div class="card">
+      <h2>Who's splitting?</h2>
+      <p class="sub">Add everyone at the table. Everyone's assigned to every item by default — you'll uncheck individuals next if something was just for one person.</p>
+      <div class="people-chips">${chips}</div>
+      <div class="add-line">
+        <input type="text" id="newPersonName" placeholder="Add a name…">
+        <button class="btn subtle" id="addPersonBtn" type="button">Add</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" data-goto="1" type="button">← Back</button>
+        <button class="btn" data-goto="3" type="button" ${state.people.length===0?'disabled':''}>Next: assign items →</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Step 3: Assign ----------
+function renderAssign(){
+  if(state.items.length===0 || state.people.length===0){
+    return `<div class="card"><h2>Assign items</h2><p class="sub">Add at least one item and one person first.</p>
+      <div class="btn-row"><button class="btn ghost" data-goto="1" type="button">← Items</button><button class="btn ghost" data-goto="2" type="button">People →</button></div></div>`;
+  }
+  const rows = state.items.map(it => {
+    const assignedCount = Object.keys(it.weights).length;
+    const chips = state.people.map(p=>{
+      const on = it.weights[p.id] !== undefined;
+      const w = on ? it.weights[p.id] : 1;
+      return `<div class="p-toggle ${on?'on':''}" data-item="${it.id}" data-person="${p.id}">
+        <span class="p-name">${escapeAttr(p.name)}</span>
+        <input type="number" min="0" step="1" class="w-input" value="${w}" data-item="${it.id}" data-person="${p.id}">
+      </div>`;
+    }).join('');
+    const warn = assignedCount===0 ? `<div class="assign-warn">Nobody's assigned to this yet.</div>` : '';
+    return `
+      <div class="assign-item">
+        <div class="head"><span class="nm">${escapeAttr(it.name)}${assignedCount===0?'<span class=\"unassigned-badge\">unassigned</span>':''}</span><span class="pr">$${fmt(it.price)}</span></div>
+        <div class="quick-row">
+          <button class="mini-btn sel-all" data-item="${it.id}" type="button">Select all</button>
+          <button class="mini-btn sel-none" data-item="${it.id}" type="button">Just one person…</button>
+        </div>
+        <div class="assign-people">${chips}</div>
+        ${warn}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="card">
+      <h2>Assign items</h2>
+      <p class="sub">Every item starts assigned to everyone. Uncheck people who didn't share something, or use "Just one person" to clear it first. If more than one person shares an item, the number next to their name is a split weight — bump it up if they had more than their fair share.</p>
+      ${rows}
+      <div class="btn-row">
+        <button class="btn ghost" data-goto="2" type="button">← Back</button>
+        <button class="btn" data-goto="4" type="button">Next: see the split →</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- Calculation ----------
+function calculate(){
+  const subtotalByPerson = {};
+  const taxableSubtotalByPerson = {};
+  state.people.forEach(p => { subtotalByPerson[p.id] = 0; taxableSubtotalByPerson[p.id] = 0; });
+  const detailByPerson = {};
+  state.people.forEach(p => detailByPerson[p.id] = []);
+
+  let assignedSubtotal = 0;
+  let taxableSubtotal = 0;
+  let unassignedTotal = 0;
+
+  state.items.forEach(it => {
+    const entries = Object.entries(it.weights).filter(([pid,w]) => state.people.some(p=>p.id===pid) && Number(w) > 0);
+    if(entries.length === 0){ unassignedTotal += it.price; return; }
+    const totalWeight = entries.reduce((s,[,w])=>s+Number(w),0);
+    assignedSubtotal += it.price;
+    const isTaxable = it.taxable !== false;
+    if(isTaxable) taxableSubtotal += it.price;
+    entries.forEach(([pid,w])=>{
+      const share = it.price * (Number(w)/totalWeight);
+      subtotalByPerson[pid] += share;
+      if(isTaxable) taxableSubtotalByPerson[pid] += share;
+      detailByPerson[pid].push({ name: it.name, amount: share, shared: entries.length>1, taxable: isTaxable });
+    });
+  });
+
+  const taxBase = taxableSubtotal > 0 ? taxableSubtotal : assignedSubtotal; // fallback if nothing's flagged taxable
+  const taxAmt = state.taxTipMode==='percent' ? taxBase * (Number(state.tax)||0)/100 : Number(state.tax)||0;
+  const tipAmt = state.taxTipMode==='percent' ? assignedSubtotal * (Number(state.tip)||0)/100 : Number(state.tip)||0;
+
+  const totalByPerson = {};
+  state.people.forEach(p => {
+    const sub = subtotalByPerson[p.id];
+    const taxFraction = taxBase > 0 ? (taxableSubtotal > 0 ? taxableSubtotalByPerson[p.id] : sub)/taxBase : 0;
+    const tipFraction = assignedSubtotal > 0 ? sub/assignedSubtotal : 0;
+    const taxShare = taxAmt * taxFraction;
+    const tipShare = tipAmt * tipFraction;
+    totalByPerson[p.id] = { subtotal: sub, tax: taxShare, tip: tipShare, total: sub+taxShare+tipShare };
+  });
+
+  const grandTotal = assignedSubtotal + taxAmt + tipAmt;
+
+  return { subtotalByPerson, taxableSubtotalByPerson, detailByPerson, totalByPerson, taxAmt, tipAmt, grandTotal, unassignedTotal, assignedSubtotal, taxableSubtotal };
+}
+
+// ---------- Step 4: Summary ----------
+function renderSummary(){
+  const calc = calculate();
+  const unassignedNote = calc.unassignedTotal > 0.004
+    ? `<div class="assign-warn" style="margin-bottom:14px;">$${fmt(calc.unassignedTotal)} in items aren't assigned to anyone yet and are left out of this split. <a href="#" data-goto="3" style="color:inherit;">Go assign them →</a></div>`
+    : '';
+
+  const personBlocks = state.people.map(p=>{
+    const d = calc.totalByPerson[p.id];
+    const details = calc.detailByPerson[p.id];
+    const lines = details.map(x => `
+      <div class="line-item"><span class="leader">${escapeAttr(x.name)}${x.shared ? ' (shared)':''}${x.taxable===false ? ' (no tax)':''}</span><span>$${fmt(x.amount)}</span></div>
+    `).join('');
+    return `
+      <div class="person-block">
+        <div class="pname"><span>${escapeAttr(p.name)}</span><span class="stamp-total">$${fmt(d.total)}</span></div>
+        ${lines}
+        <div class="line-item"><span class="leader">tax + tip</span><span>$${fmt(d.tax+d.tip)}</span></div>
+      </div>
+    `;
+  }).join('') || `<div class="empty">Add people and assign items to see the split.</div>`;
+
+  return `
+    <div class="card">
+      <h2>The split</h2>
+      <p class="sub">Here's who owes what. Export it to share with the table.</p>
+      ${unassignedNote}
+      <div class="receipt-outer">
+        <div class="receipt" id="receiptEl">
+          <h3>Tally</h3>
+          <div class="rsub">${new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}</div>
+          <div class="r-divider"></div>
+          ${personBlocks}
+          <div class="r-divider"></div>
+          <div class="line-item"><span class="leader">subtotal</span><span>$${fmt(calc.assignedSubtotal)}</span></div>
+          <div class="line-item"><span class="leader">tax</span><span>$${fmt(calc.taxAmt)}</span></div>
+          <div class="line-item"><span class="leader">tip</span><span>$${fmt(calc.tipAmt)}</span></div>
+          <div class="grand-total"><span>Total</span><span>$${fmt(calc.grandTotal)}</span></div>
+          <div class="barcode"></div>
+          <div class="thanks">thanks for splitting with tally</div>
+        </div>
+      </div>
+      <div class="export-row">
+        <button class="btn" id="copyBtn" type="button">Copy as text</button>
+        <button class="btn subtle" id="imgBtn" type="button">Save as image</button>
+      </div>
+      <div id="imgPreviewWrap" style="display:none;margin-top:16px;">
+        <p class="sub" style="margin-bottom:10px;">If the download didn't start automatically (common inside Claude's preview), press and hold — or right-click — the image below and choose "Save image":</p>
+        <img id="imgPreviewEl" style="max-width:100%;border:1px solid var(--line);border-radius:2px;display:block;" alt="Receipt summary image">
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" data-goto="3" type="button">← Back to assigning</button>
+      </div>
+    </div>
+  `;
+}
+
+function summaryText(){
+  const calc = calculate();
+  let lines = [`TALLY — ${new Date().toLocaleDateString()}`, '—'.repeat(28)];
+  state.people.forEach(p=>{
+    const d = calc.totalByPerson[p.id];
+    lines.push(`${p.name}: $${fmt(d.total)}`);
+    calc.detailByPerson[p.id].forEach(x=> lines.push(`   ${x.name}${x.shared?' (shared)':''}${x.taxable===false?' (no tax)':''} — $${fmt(x.amount)}`));
+    lines.push(`   tax + tip — $${fmt(d.tax+d.tip)}`);
+  });
+  lines.push('—'.repeat(28));
+  lines.push(`Subtotal: $${fmt(calc.assignedSubtotal)}`);
+  lines.push(`Tax: $${fmt(calc.taxAmt)}`);
+  lines.push(`Tip: $${fmt(calc.tipAmt)}`);
+  lines.push(`Total: $${fmt(calc.grandTotal)}`);
+  return lines.join('\n');
+}
+
+// ---------- Native canvas receipt image export ----------
+function drawReceiptImage(){
+  const calc = calculate();
+  const scale = 2;
+  const width = 460;
+  const padX = 28;
+  const lineH = 18;
+  const monoFont = 13;
+  const font = `${monoFont}px 'Courier New', Courier, monospace`;
+  const fontBold = `bold 15px 'Courier New', Courier, monospace`;
+
+  // Build content lines to measure height first
+  let contentHeight = 0;
+  contentHeight += 34; // title
+  contentHeight += 20; // date
+  contentHeight += 14; // divider gap
+  state.people.forEach(p=>{
+    contentHeight += lineH; // name+total
+    contentHeight += (calc.detailByPerson[p.id].length) * (lineH-3);
+    contentHeight += (lineH-3); // tax+tip line
+    contentHeight += 6;
+  });
+  contentHeight += 14; // divider gap
+  contentHeight += (lineH-3) * 3; // subtotal/tax/tip
+  contentHeight += 26; // grand total
+  contentHeight += 30; // barcode
+  contentHeight += 26; // thanks
+
+  const zig = 8;
+  const totalHeight = contentHeight + zig*2 + 24;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width*scale;
+  canvas.height = totalHeight*scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale,scale);
+
+  // Paper background with zigzag top/bottom
+  ctx.fillStyle = '#FAF6EC';
+  const zigPath = new Path2D();
+  const teeth = 18;
+  const step = width/teeth;
+  zigPath.moveTo(0, zig);
+  for(let i=0;i<teeth;i++){
+    const x1 = step*(i+0.5), x2 = step*(i+1);
+    zigPath.lineTo(x1, 0);
+    zigPath.lineTo(x2, zig);
+  }
+  zigPath.lineTo(width, totalHeight-zig);
+  for(let i=teeth;i>0;i--){
+    const x1 = step*(i-0.5), x2 = step*(i-1);
+    zigPath.lineTo(x1, totalHeight);
+    zigPath.lineTo(x2, totalHeight-zig);
+  }
+  zigPath.closePath();
+  ctx.fillStyle = '#FAF6EC';
+  ctx.fill(zigPath);
+  ctx.save();
+  ctx.clip(zigPath);
+  ctx.restore();
+
+  let y = zig + 26;
+  ctx.fillStyle = '#211D17';
+  ctx.textAlign = 'center';
+  ctx.font = `bold 20px 'Courier New', Courier, monospace`;
+  ctx.fillText('TALLY', width/2, y);
+  y += 20;
+  ctx.font = `11px 'Courier New', Courier, monospace`;
+  ctx.fillStyle = '#726C5D';
+  ctx.fillText(new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}), width/2, y);
+  y += 14;
+
+  function dashedLine(yy){
+    ctx.save();
+    ctx.strokeStyle = '#726C5D';
+    ctx.setLineDash([4,3]);
+    ctx.beginPath();
+    ctx.moveTo(padX, yy);
+    ctx.lineTo(width-padX, yy);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function row(label, value, opts={}){
+    ctx.font = opts.bold ? fontBold : font;
+    ctx.fillStyle = opts.color || (opts.dim ? '#726C5D' : '#211D17');
+    ctx.textAlign = 'left';
+    let lbl = label;
+    const maxLblWidth = width - padX*2 - ctx.measureText(value).width - 10;
+    while(ctx.measureText(lbl).width > maxLblWidth && lbl.length>3){ lbl = lbl.slice(0,-2)+'…'; }
+    ctx.fillText(lbl, padX, y);
+    ctx.textAlign = 'right';
+    ctx.fillText(value, width-padX, y);
+    y += opts.h || lineH;
+  }
+
+  dashedLine(y); y += 14;
+
+  state.people.forEach(p=>{
+    const d = calc.totalByPerson[p.id];
+    row(p.name, '$'+fmt(d.total), { bold:true });
+    calc.detailByPerson[p.id].forEach(x=>{
+      row('  '+x.name+(x.shared?' (shared)':'')+(x.taxable===false?' (no tax)':''), '$'+fmt(x.amount), { dim:true, h:lineH-3 });
+    });
+    row('  tax + tip', '$'+fmt(d.tax+d.tip), { dim:true, h:lineH-3 });
+    y += 6;
+  });
+
+  dashedLine(y); y += 14;
+  row('subtotal', '$'+fmt(calc.assignedSubtotal), { dim:true, h:lineH-3 });
+  row('tax', '$'+fmt(calc.taxAmt), { dim:true, h:lineH-3 });
+  row('tip', '$'+fmt(calc.tipAmt), { dim:true, h:lineH-3 });
+  y += 8;
+  row('Total', '$'+fmt(calc.grandTotal), { bold:true, h:26 });
+
+  // barcode
+  y += 6;
+  ctx.fillStyle = '#211D17';
+  let bx = padX;
+  while(bx < width-padX){
+    const w = [2,1,3,2][Math.floor(Math.random()*4)] || 2;
+    if(Math.random() > 0.45) ctx.fillRect(bx, y, w, 26);
+    bx += w+2;
+  }
+  y += 26 + 14;
+
+  ctx.textAlign = 'center';
+  ctx.font = `11px 'Courier New', Courier, monospace`;
+  ctx.fillStyle = '#726C5D';
+  ctx.fillText('thanks for splitting with tally', width/2, y);
+
+  return canvas;
+}
+
+// ---------- Event wiring ----------
+function attachHandlers(){
+  document.querySelectorAll('[data-goto]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{ e.preventDefault(); state.step = parseInt(btn.dataset.goto); render(); });
+  });
+
+  // Step 0
+  const dz = document.getElementById('dropzone');
+  const fi = document.getElementById('fileInput');
+  if(dz){
+    dz.addEventListener('click', ()=> fi.click());
+    dz.addEventListener('dragover', (e)=>{ e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', ()=> dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e)=>{
+      e.preventDefault(); dz.classList.remove('drag');
+      if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+  }
+  if(fi) fi.addEventListener('change', (e)=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+  const rescan = document.getElementById('rescanBtn');
+  if(rescan) rescan.addEventListener('click', ()=> fi.click());
+  const skip = document.getElementById('skipScan');
+  if(skip) skip.addEventListener('click', ()=>{ state.step=1; render(); });
+
+  // Step 1
+  document.querySelectorAll('.item-row').forEach(row=>{
+    const id = row.dataset.id;
+    row.querySelector('.item-name').addEventListener('input', (e)=>{
+      const it = state.items.find(x=>x.id===id); if(it) it.name = e.target.value;
+    });
+    row.querySelector('.item-price').addEventListener('input', (e)=>{
+      const it = state.items.find(x=>x.id===id); if(it) it.price = Number(e.target.value)||0;
+    });
+    row.querySelector('.item-taxable').addEventListener('change', (e)=>{
+      const it = state.items.find(x=>x.id===id); if(it) it.taxable = e.target.checked;
+    });
+    row.querySelector('.remove-item').addEventListener('click', ()=>{
+      state.items = state.items.filter(x=>x.id!==id); render();
+    });
+  });
+  const addItemBtn = document.getElementById('addItemBtn');
+  if(addItemBtn) addItemBtn.addEventListener('click', ()=>{
+    const nameEl = document.getElementById('newItemName');
+    const priceEl = document.getElementById('newItemPrice');
+    const name = nameEl.value.trim();
+    if(!name) return;
+    state.items.push({ id:newId(), name, price:Number(priceEl.value)||0, taxable:true, weights: allPeopleWeights() });
+    render();
+  });
+  const taxInput = document.getElementById('taxInput');
+  if(taxInput) taxInput.addEventListener('input', (e)=> state.tax = Number(e.target.value)||0);
+  const tipInput = document.getElementById('tipInput');
+  if(tipInput) tipInput.addEventListener('input', (e)=> state.tip = Number(e.target.value)||0);
+
+  // Step 2
+  document.querySelectorAll('.remove-person').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.closest('.chip').dataset.id;
+      state.people = state.people.filter(p=>p.id!==id);
+      state.items.forEach(it=> delete it.weights[id]);
+      render();
+    });
+  });
+  const addPersonBtn = document.getElementById('addPersonBtn');
+  const newPersonName = document.getElementById('newPersonName');
+  if(addPersonBtn) addPersonBtn.addEventListener('click', ()=>{
+    const name = newPersonName.value.trim();
+    if(!name) return;
+    const person = { id:newId(), name };
+    state.people.push(person);
+    // default: new person is included in every existing item
+    state.items.forEach(it => { it.weights[person.id] = 1; });
+    newPersonName.value = '';
+    render();
+  });
+  if(newPersonName) newPersonName.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); addPersonBtn.click(); } });
+
+  // Step 3
+  document.querySelectorAll('.p-toggle').forEach(chip=>{
+    chip.addEventListener('click', (e)=>{
+      if(e.target.classList.contains('w-input')) return;
+      const itemId = chip.dataset.item, personId = chip.dataset.person;
+      const it = state.items.find(x=>x.id===itemId);
+      if(it.weights[personId] !== undefined) delete it.weights[personId];
+      else it.weights[personId] = 1;
+      render();
+    });
+  });
+  document.querySelectorAll('.w-input').forEach(inp=>{
+    inp.addEventListener('click', (e)=> e.stopPropagation());
+    inp.addEventListener('input', (e)=>{
+      const it = state.items.find(x=>x.id===inp.dataset.item);
+      it.weights[inp.dataset.person] = Number(e.target.value)||0;
+    });
+  });
+  document.querySelectorAll('.sel-all').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const it = state.items.find(x=>x.id===btn.dataset.item);
+      it.weights = allPeopleWeights();
+      render();
+    });
+  });
+  document.querySelectorAll('.sel-none').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const it = state.items.find(x=>x.id===btn.dataset.item);
+      it.weights = {};
+      render();
+    });
+  });
+
+  // Step 4
+  const copyBtn = document.getElementById('copyBtn');
+  if(copyBtn) copyBtn.addEventListener('click', async ()=>{
+    try{ await navigator.clipboard.writeText(summaryText()); toast('Copied to clipboard'); }
+    catch(e){ toast('Could not copy — select and copy manually'); }
+  });
+  const imgBtn = document.getElementById('imgBtn');
+  if(imgBtn) imgBtn.addEventListener('click', ()=>{
+    try{
+      const canvas = drawReceiptImage();
+      const dataUrl = canvas.toDataURL('image/png');
+
+      // Always show an inline preview — Claude's sandboxed preview blocks the
+      // programmatic download below, so this is the reliable path there.
+      const wrap = document.getElementById('imgPreviewWrap');
+      const imgEl = document.getElementById('imgPreviewEl');
+      imgEl.src = dataUrl;
+      wrap.style.display = 'block';
+      wrap.scrollIntoView({ behavior:'smooth', block:'nearest' });
+
+      // Also attempt a direct download, which works once the file is opened
+      // on its own (outside Claude's iframe).
+      try{
+        const link = document.createElement('a');
+        link.download = 'tally-split.png';
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }catch(e){ /* sandboxed preview — inline image above still works */ }
+
+      toast('Image ready below');
+    }catch(e){ toast('Could not generate image'); }
+  });
+  document.querySelectorAll('a[data-goto]').forEach(a=>{
+    a.addEventListener('click',(e)=>{ e.preventDefault(); state.step=parseInt(a.dataset.goto); render(); });
+  });
+}
+
+// ---------- Top bar ----------
+document.getElementById('saveBillBtn').addEventListener('click', async ()=>{
+  if(state.items.length===0){ toast('Add some items before saving'); return; }
+  const suggested = state.currentBillName || `Bill ${new Date().toLocaleDateString()}`;
+  const name = prompt('Name this bill:', suggested);
+  if(!name) return;
+  const ok = await saveBill(name.trim());
+  toast(ok ? `Saved as "${name.trim()}"` : 'Could not save — try again');
+  renderSteps();
+});
+document.getElementById('myBillsBtn').addEventListener('click', ()=>{
+  state.showLibrary = true; render();
+});
+document.getElementById('newBillBtn').addEventListener('click', ()=>{
+  if(state.items.length>0 && !confirm('Start a new bill? Anything unsaved will be lost.')) return;
+  state.items = []; state.people = []; state.tax = 0; state.tip = 0; state.taxTipMode='amount';
+  state.image = null; state.scanStatus = null; state.currentBillName = null; state.showLibrary=false; state.step = 0;
+  render();
+});
+document.getElementById('apiKeyBtn').addEventListener('click', async ()=>{
+  const current = cachedApiKey || '';
+  const entered = prompt(
+    "Paste your Anthropic API key to enable bill scanning when this file is opened outside Claude.ai.\n" +
+    "It's stored only in this browser and used only for reading receipt images.\n" +
+    "Leave blank and press OK to clear a saved key.",
+    current
+  );
+  if(entered === null) return; // cancelled
+  const trimmed = entered.trim();
+  if(trimmed === ''){
+    cachedApiKey = null;
+    await storageDelete('settings:apiKey');
+    toast('API key cleared');
+  } else {
+    cachedApiKey = trimmed;
+    await storageSet('settings:apiKey', trimmed);
+    toast('API key saved for this browser');
+  }
+});
+
+(async function init(){
+  cachedApiKey = await storageGet('settings:apiKey');
+  render();
+})();
+</script>
+</body>
+</html>
